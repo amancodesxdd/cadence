@@ -54,8 +54,11 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(readRoute());
-      window.scrollTo({ top: 0 });
+      const next = readRoute();
+      setRoute(next);
+      if (next === "/" || next === "/app" || next === "/login" || next === "/signup") {
+        window.scrollTo({ top: 0 });
+      }
     };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -64,7 +67,6 @@ export default function App() {
   useEffect(() => {
     if (route === "/signup") setAuthMode("register");
     if (route === "/login") setAuthMode("login");
-    setAuthError("");
   }, [route]);
 
   useEffect(() => {

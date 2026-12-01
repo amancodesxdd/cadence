@@ -427,6 +427,13 @@ svg {
   overflow: hidden;
 }
 
+#features,
+#how,
+#journal,
+#start {
+  scroll-margin-top: 96px;
+}
+
 .site-nav {
   position: sticky;
   top: 0;

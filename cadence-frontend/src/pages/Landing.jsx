@@ -121,6 +121,11 @@ export default function Landing({
 }) {
   const [scrolled, setScrolled] = useState(false);
 
+  const jumpTo = (id) => (event) => {
+    event.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     onScroll();
@@ -135,13 +140,13 @@ export default function Landing({
           <Logo onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} />
 
           <nav className="site-nav-links" aria-label="Sections">
-            <a className="site-nav-link" href="#features">
+            <a className="site-nav-link" href="#features" onClick={jumpTo("features")}>
               Features
             </a>
-            <a className="site-nav-link" href="#how">
+            <a className="site-nav-link" href="#how" onClick={jumpTo("how")}>
               Method
             </a>
-            <a className="site-nav-link" href="#journal">
+            <a className="site-nav-link" href="#journal" onClick={jumpTo("journal")}>
               Journal
             </a>
           </nav>
@@ -198,7 +203,7 @@ export default function Landing({
                   <ArrowUpRight size={16} />
                 </span>
               </button>
-              <a className="btn btn-ghost" href="#features">
+              <a className="btn btn-ghost" href="#features" onClick={jumpTo("features")}>
                 <span>See what’s inside</span>
                 <span className="btn-arrow">
                   <ArrowUpRight size={16} />
@@ -394,10 +399,14 @@ export default function Landing({
               <h4>Product</h4>
               <ul>
                 <li>
-                  <a href="#features">Features</a>
+                  <a href="#features" onClick={jumpTo("features")}>
+                    Features
+                  </a>
                 </li>
                 <li>
-                  <a href="#how">How it works</a>
+                  <a href="#how" onClick={jumpTo("how")}>
+                    How it works
+                  </a>
                 </li>
                 <li>
                   <button type="button" onClick={onSignUp}>
