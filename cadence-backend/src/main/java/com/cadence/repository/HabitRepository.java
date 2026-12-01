@@ -28,6 +28,8 @@ public interface HabitRepository extends JpaRepository<Habit, Long> {
 
     long countByUserId(Long userId);
 
+    long countByCategoryIdAndUserId(Long categoryId, Long userId);
+
     List<Habit> findByUserIdAndNameContainingIgnoreCase(Long userId, String name);
 
     List<Habit> findByUserIdAndCategoryId(Long userId, Long categoryId);

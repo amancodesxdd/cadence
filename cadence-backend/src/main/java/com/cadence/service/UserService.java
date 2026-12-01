@@ -5,7 +5,6 @@ import com.cadence.dto.AuthResponse;
 import com.cadence.entity.User;
 import com.cadence.repository.UserRepository;
 import com.cadence.security.JwtUtil;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -18,15 +17,19 @@ import java.util.Collections;
 @Service
 public class UserService implements UserDetailsService {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtil jwtUtil;
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    public UserService(UserRepository userRepository,
+                       PasswordEncoder passwordEncoder,
+                       JwtUtil jwtUtil) {
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtUtil = jwtUtil;
+    }
 
-    @Autowired
-    private JwtUtil jwtUtil;
-
+    @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
@@ -39,14 +42,21 @@ public class UserService implements UserDetailsService {
     }
 
     public User register(AuthRequest request) {
+        if (request.getUsername() == null || request.getUsername().isBlank()) {
+            throw new RuntimeException("Username is required");
+        }
+        if (request.getPassword() == null || request.getPassword().length() < 6) {
+            throw new RuntimeException("Password must be at least 6 characters");
+        }
         if (userRepository.existsByUsername(request.getUsername())) {
             throw new RuntimeException("Username already taken");
         }
-        if (userRepository.existsByEmail(request.getPassword())) {
-            throw new RuntimeException("Email already taken");
-        }
 
-        User user = new User(request.getUsername(), request.getUsername(), passwordEncoder.encode(request.getPassword()));
+        User user = new User(
+                request.getUsername(),
+                request.getUsername() + "@cadence.local",
+                passwordEncoder.encode(request.getPassword())
+        );
         return userRepository.save(user);
     }
 
@@ -72,7 +82,7 @@ public class UserService implements UserDetailsService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
     }
 
-    public User getCurrentUser(Long userId) {
+    public User getCurrentUserById(Long userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
     }

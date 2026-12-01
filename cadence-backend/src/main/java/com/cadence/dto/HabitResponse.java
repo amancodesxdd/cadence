@@ -11,10 +11,12 @@ public class HabitResponse {
     private boolean archived;
     private boolean pinned;
     private Long userId;
+    private Long categoryId;
+    private String categoryName;
 
     public HabitResponse(Long id, String name, String description,
                          LocalDateTime createdAt, boolean archived, boolean pinned,
-                         Long userId) {
+                         Long userId, Long categoryId, String categoryName) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -22,6 +24,8 @@ public class HabitResponse {
         this.archived = archived;
         this.pinned = pinned;
         this.userId = userId;
+        this.categoryId = categoryId;
+        this.categoryName = categoryName;
     }
 
     public Long getId() { return id; }
@@ -31,4 +35,6 @@ public class HabitResponse {
     public boolean isArchived() { return archived; }
     public boolean isPinned() { return pinned; }
     public Long getUserId() { return userId; }
+    public Long getCategoryId() { return categoryId; }
+    public String getCategoryName() { return categoryName; }
 }

@@ -79,6 +79,7 @@ public class HabitService {
         if (!habitRepository.existsByIdAndUserId(habitId, userId)) {
             throw new ResourceNotFoundException("Habit not found with id: " + habitId);
         }
+        completionRepository.deleteByHabitId(habitId);
         habitRepository.deleteById(habitId);
     }
 
@@ -185,7 +186,7 @@ public class HabitService {
 
         Category category = null;
         if (categoryId != null) {
-            category = categoryRepository.findById(categoryId)
+            category = categoryRepository.findByIdAndUserId(categoryId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
         }
 
@@ -200,6 +201,9 @@ public class HabitService {
     }
 
     private HabitResponse toResponse(Habit habit) {
+        Long categoryId = habit.getCategory() != null ? habit.getCategory().getId() : null;
+        String categoryName = habit.getCategory() != null ? habit.getCategory().getName() : null;
+        Long ownerId = habit.getUser() != null ? habit.getUser().getId() : null;
         return new HabitResponse(
             habit.getId(),
             habit.getName(),
@@ -207,7 +211,9 @@ public class HabitService {
             habit.getCreatedAt(),
             habit.isArchived(),
             habit.isPinned(),
-            habit.getUser().getId()
+            ownerId,
+            categoryId,
+            categoryName
         );
     }
 }

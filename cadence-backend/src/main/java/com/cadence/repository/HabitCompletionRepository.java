@@ -21,5 +21,7 @@ public interface HabitCompletionRepository extends JpaRepository<HabitCompletion
 
     void deleteByHabitIdAndCompletionDate(Long habitId, LocalDate completionDate);
 
+    void deleteByHabitId(Long habitId);
+
     List<HabitCompletion> findByUserIdOrderByCompletionDateDesc(Long userId);
 }

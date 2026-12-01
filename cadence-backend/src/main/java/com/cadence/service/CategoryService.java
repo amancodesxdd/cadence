@@ -3,6 +3,7 @@ package com.cadence.service;
 import com.cadence.dto.CategoryRequest;
 import com.cadence.dto.CategoryResponse;
 import com.cadence.entity.Category;
+import com.cadence.entity.Habit;
 import com.cadence.exception.ResourceNotFoundException;
 import com.cadence.repository.CategoryRepository;
 import com.cadence.repository.HabitRepository;
@@ -40,6 +41,9 @@ public class CategoryService {
 
     @Transactional
     public CategoryResponse createCategory(Long userId, CategoryRequest request) {
+        if (categoryRepository.existsByUserIdAndNameIgnoreCase(userId, request.getName())) {
+            throw new IllegalArgumentException("You already have a category named \"" + request.getName() + "\"");
+        }
         Category category = new Category(request.getName(), userId);
         return toResponse(categoryRepository.save(category));
     }
@@ -48,16 +52,26 @@ public class CategoryService {
     public CategoryResponse updateCategory(Long id, Long userId, CategoryRequest request) {
         Category category = categoryRepository.findByIdAndUserId(id, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+        if (categoryRepository.existsByUserIdAndNameIgnoreCaseAndIdNot(userId, request.getName(), id)) {
+            throw new IllegalArgumentException("You already have a category named \"" + request.getName() + "\"");
+        }
         category.setName(request.getName());
         return toResponse(categoryRepository.save(category));
     }
 
     @Transactional
     public void deleteCategory(Long id, Long userId) {
-        if (!categoryRepository.existsByIdAndUserId(id, userId)) {
-            throw new ResourceNotFoundException("Category not found with id: " + id);
+        Category category = categoryRepository.findByIdAndUserId(id, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
+
+        // Detach habits instead of deleting them along with the category.
+        List<Habit> habits = habitRepository.findByCategoryId(id);
+        for (Habit habit : habits) {
+            habit.setCategory(null);
         }
-        categoryRepository.deleteById(id);
+        habitRepository.saveAll(habits);
+
+        categoryRepository.delete(category);
     }
 
     private CategoryResponse toResponse(Category category) {

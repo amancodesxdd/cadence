@@ -45,6 +45,9 @@ public class HabitCompletionService {
 
     @Transactional
     public void undoCompletion(Long habitId, LocalDate date, Long userId) {
+        habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
+
         if (!completionRepository.existsByHabitIdAndCompletionDate(habitId, date)) {
             throw new ResourceNotFoundException("No completion found for habit id: " + habitId + " on date: " + date);
         }

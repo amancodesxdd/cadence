@@ -18,7 +18,7 @@ public class Category {
     @Column(nullable = false)
     private Long userId;
 
-    @OneToMany(mappedBy = "category", cascade = CascadeType.ALL)
+    @OneToMany(mappedBy = "category")
     private List<Habit> habits = new ArrayList<>();
 
     public Category() {
