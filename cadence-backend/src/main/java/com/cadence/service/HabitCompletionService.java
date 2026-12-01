@@ -28,40 +28,40 @@ public class HabitCompletionService {
     }
 
     @Transactional
-    public HabitCompletionResponse markCompleted(Long habitId, HabitCompletionRequest request) {
-        Habit habit = habitRepository.findById(habitId)
+    public HabitCompletionResponse markCompleted(Long userId, Long habitId, HabitCompletionRequest request) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
 
         LocalDate date = request.getCompletionDate();
 
-        // Prevent duplicate completion for same habit + date
         if (completionRepository.existsByHabitIdAndCompletionDate(habitId, date)) {
             throw new IllegalArgumentException("Habit already completed for date: " + date);
         }
 
-        HabitCompletion completion = new HabitCompletion(habit, date, LocalDateTime.now());
+        HabitCompletion completion = new HabitCompletion(habit, userId, date, LocalDateTime.now());
         HabitCompletion saved = completionRepository.save(completion);
         return toResponse(saved);
     }
 
     @Transactional
-    public void undoCompletion(Long habitId, LocalDate date) {
+    public void undoCompletion(Long habitId, LocalDate date, Long userId) {
         if (!completionRepository.existsByHabitIdAndCompletionDate(habitId, date)) {
             throw new ResourceNotFoundException("No completion found for habit id: " + habitId + " on date: " + date);
         }
         completionRepository.deleteByHabitIdAndCompletionDate(habitId, date);
     }
 
-    public List<HabitCompletionResponse> getCompletionHistory(Long habitId) {
-        if (!habitRepository.existsById(habitId)) {
-            throw new ResourceNotFoundException("Habit not found with id: " + habitId);
-        }
+    public List<HabitCompletionResponse> getCompletionHistory(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         return completionRepository.findByHabitIdOrderByCompletionDateDesc(habitId).stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
     }
 
-    public boolean isCompletedOn(Long habitId, LocalDate date) {
+    public boolean isCompletedOn(Long habitId, LocalDate date, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         return completionRepository.existsByHabitIdAndCompletionDate(habitId, date);
     }
 

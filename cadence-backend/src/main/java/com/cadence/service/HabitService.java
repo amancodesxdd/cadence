@@ -5,6 +5,7 @@ import com.cadence.dto.HabitResponse;
 import com.cadence.entity.Category;
 import com.cadence.entity.Habit;
 import com.cadence.entity.HabitCompletion;
+import com.cadence.entity.User;
 import com.cadence.exception.ResourceNotFoundException;
 import com.cadence.repository.CategoryRepository;
 import com.cadence.repository.HabitCompletionRepository;
@@ -22,43 +23,48 @@ public class HabitService {
     private final HabitRepository habitRepository;
     private final CategoryRepository categoryRepository;
     private final HabitCompletionRepository completionRepository;
+    private final UserService userService;
 
     public HabitService(HabitRepository habitRepository,
                         CategoryRepository categoryRepository,
-                        HabitCompletionRepository completionRepository) {
+                        HabitCompletionRepository completionRepository,
+                        UserService userService) {
         this.habitRepository = habitRepository;
         this.categoryRepository = categoryRepository;
         this.completionRepository = completionRepository;
+        this.userService = userService;
     }
 
-    public List<HabitResponse> getAllHabits() {
-        return habitRepository.findAll().stream()
+    public List<HabitResponse> getAllHabits(Long userId) {
+        return habitRepository.findByUserId(userId).stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
     }
 
-    public List<HabitResponse> getHabitsByArchivedStatus(boolean archived) {
-        return habitRepository.findByArchived(archived).stream()
+    public List<HabitResponse> getHabitsByArchivedStatus(Long userId, boolean archived) {
+        return habitRepository.findByUserIdAndArchived(userId, archived).stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
     }
 
-    public HabitResponse getHabitById(Long id) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse getHabitById(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         return toResponse(habit);
     }
 
     @Transactional
-    public HabitResponse createHabit(HabitRequest request) {
+    public HabitResponse createHabit(Long userId, HabitRequest request) {
+        User user = userService.getCurrentUserById(userId);
         Habit habit = new Habit(request.getName(), request.getDescription());
+        habit.setUser(user);
         return toResponse(habitRepository.save(habit));
     }
 
     @Transactional
-    public HabitResponse updateHabit(Long id, HabitRequest request) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse updateHabit(Long habitId, Long userId, HabitRequest request) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         if (request.getName() != null) {
             habit.setName(request.getName());
         }
@@ -69,29 +75,27 @@ public class HabitService {
     }
 
     @Transactional
-    public void deleteHabit(Long id) {
-        if (!habitRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Habit not found with id: " + id);
+    public void deleteHabit(Long habitId, Long userId) {
+        if (!habitRepository.existsByIdAndUserId(habitId, userId)) {
+            throw new ResourceNotFoundException("Habit not found with id: " + habitId);
         }
-        habitRepository.deleteById(id);
+        habitRepository.deleteById(habitId);
     }
 
-    public List<HabitResponse> searchHabits(String name) {
-        return habitRepository.findByNameContainingIgnoreCase(name).stream()
+    public List<HabitResponse> searchHabits(Long userId, String name) {
+        return habitRepository.findByUserIdAndNameContainingIgnoreCase(userId, name).stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
     }
 
-    public long countHabits() {
-        return habitRepository.count();
+    public long countHabits(Long userId) {
+        return habitRepository.countByUserId(userId);
     }
 
-    public int getCurrentStreak(Long habitId) {
-        // Verify habit exists
-        habitRepository.findById(habitId)
+    public int getCurrentStreak(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
 
-        // Get completions newest to oldest
         List<HabitCompletion> completions = completionRepository.findByHabitIdOrderByCompletionDateDesc(habitId);
 
         if (completions.isEmpty()) {
@@ -114,12 +118,10 @@ public class HabitService {
         return streak;
     }
 
-    public int getLongestStreak(Long habitId) {
-        // Verify habit exists
-        habitRepository.findById(habitId)
+    public int getLongestStreak(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
 
-        // Get completions oldest to newest
         List<HabitCompletion> completions = completionRepository.findByHabitIdOrderByCompletionDateAsc(habitId);
 
         if (completions.isEmpty()) {
@@ -145,40 +147,40 @@ public class HabitService {
     }
 
     @Transactional
-    public HabitResponse pinHabit(Long id) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse pinHabit(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         habit.setPinned(true);
         return toResponse(habitRepository.save(habit));
     }
 
     @Transactional
-    public HabitResponse unpinHabit(Long id) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse unpinHabit(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         habit.setPinned(false);
         return toResponse(habitRepository.save(habit));
     }
 
     @Transactional
-    public HabitResponse archiveHabit(Long id) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse archiveHabit(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         habit.setArchived(true);
         return toResponse(habitRepository.save(habit));
     }
 
     @Transactional
-    public HabitResponse restoreHabit(Long id) {
-        Habit habit = habitRepository.findById(id)
-            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + id));
+    public HabitResponse restoreHabit(Long habitId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
         habit.setArchived(false);
         return toResponse(habitRepository.save(habit));
     }
 
     @Transactional
-    public HabitResponse assignCategory(Long habitId, Long categoryId) {
-        Habit habit = habitRepository.findById(habitId)
+    public HabitResponse assignCategory(Long habitId, Long categoryId, Long userId) {
+        Habit habit = habitRepository.findByIdAndUserId(habitId, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Habit not found with id: " + habitId));
 
         Category category = null;
@@ -191,12 +193,8 @@ public class HabitService {
         return toResponse(habitRepository.save(habit));
     }
 
-    public List<HabitResponse> getHabitsByCategory(Long categoryId) {
-        // Verify category exists
-        categoryRepository.findById(categoryId)
-            .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + categoryId));
-
-        return habitRepository.findByCategoryId(categoryId).stream()
+    public List<HabitResponse> getHabitsByCategory(Long userId, Long categoryId) {
+        return habitRepository.findByUserIdAndCategoryId(userId, categoryId).stream()
             .map(this::toResponse)
             .collect(Collectors.toList());
     }
@@ -208,7 +206,8 @@ public class HabitService {
             habit.getDescription(),
             habit.getCreatedAt(),
             habit.isArchived(),
-            habit.isPinned()
+            habit.isPinned(),
+            habit.getUser().getId()
         );
-    }  
+    }
 }

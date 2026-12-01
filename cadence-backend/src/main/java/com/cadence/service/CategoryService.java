@@ -7,6 +7,7 @@ import com.cadence.exception.ResourceNotFoundException;
 import com.cadence.repository.CategoryRepository;
 import com.cadence.repository.HabitRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -16,45 +17,51 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final HabitRepository habitRepository;
+    private final UserService userService;
 
     public CategoryService(CategoryRepository categoryRepository,
-                           HabitRepository habitRepository) {
+                           HabitRepository habitRepository,
+                           UserService userService) {
         this.categoryRepository = categoryRepository;
         this.habitRepository = habitRepository;
+        this.userService = userService;
     }
 
-    public List<CategoryResponse> getAllCategories() {
-        List<Category> categories = categoryRepository.findAll();
+    public List<CategoryResponse> getAllCategories(Long userId) {
+        List<Category> categories = categoryRepository.findByUserId(userId);
         return categories.stream().map(this::toResponse).collect(Collectors.toList());
     }
 
-    public CategoryResponse getCategoryById(Long id) {
-        Category category = categoryRepository.findById(id)
+    public CategoryResponse getCategoryById(Long id, Long userId) {
+        Category category = categoryRepository.findByIdAndUserId(id, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
         return toResponse(category);
     }
 
-    public CategoryResponse createCategory(CategoryRequest request) {
-        Category category = new Category(request.getName());
+    @Transactional
+    public CategoryResponse createCategory(Long userId, CategoryRequest request) {
+        Category category = new Category(request.getName(), userId);
         return toResponse(categoryRepository.save(category));
     }
 
-    public CategoryResponse updateCategory(Long id, CategoryRequest request) {
-        Category category = categoryRepository.findById(id)
+    @Transactional
+    public CategoryResponse updateCategory(Long id, Long userId, CategoryRequest request) {
+        Category category = categoryRepository.findByIdAndUserId(id, userId)
             .orElseThrow(() -> new ResourceNotFoundException("Category not found with id: " + id));
         category.setName(request.getName());
         return toResponse(categoryRepository.save(category));
     }
 
-    public void deleteCategory(Long id) {
-        if (!categoryRepository.existsById(id)) {
+    @Transactional
+    public void deleteCategory(Long id, Long userId) {
+        if (!categoryRepository.existsByIdAndUserId(id, userId)) {
             throw new ResourceNotFoundException("Category not found with id: " + id);
         }
         categoryRepository.deleteById(id);
     }
 
     private CategoryResponse toResponse(Category category) {
-        Long habitCount = habitRepository.countByCategoryId(category.getId());
+        Long habitCount = habitRepository.countByCategoryIdAndUserId(category.getId(), category.getUserId());
         return new CategoryResponse(category.getId(), category.getName(), habitCount);
     }
 }
