@@ -6,12 +6,23 @@ const isLoopback = browserHost === "localhost" || browserHost === "127.0.0.1";
 // In development, a phone or another device opens the Vite server over the
 // PC's LAN address. "localhost" would then mean that device, so point the API
 // at the same host on port 8080 unless VITE_API_URL is set explicitly.
-const fallbackBase =
+const devFallbackBase =
   import.meta.env.DEV && !isLoopback
     ? `http://${browserHost}:8080`
     : "http://localhost:8080";
 
-const API_BASE = (configuredBase || fallbackBase).replace(/\/$/, "");
+// In production, VITE_API_URL is REQUIRED. We never silently fall back to
+// localhost because that only exists on the developer's computer.
+let API_BASE;
+if (configuredBase) {
+  API_BASE = configuredBase.replace(/\/$/, "");
+} else if (import.meta.env.DEV) {
+  API_BASE = devFallbackBase;
+} else {
+  throw new Error(
+    "VITE_API_URL is not set. Configure it to your public backend URL (e.g. https://cadence-api.example.com) before building for production."
+  );
+}
 
 const TOKEN_KEY = "cadence.token";
 const USER_KEY = "cadence.username";
