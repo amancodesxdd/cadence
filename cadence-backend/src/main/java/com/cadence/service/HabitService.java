@@ -10,28 +10,37 @@ import com.cadence.exception.ResourceNotFoundException;
 import com.cadence.repository.CategoryRepository;
 import com.cadence.repository.HabitCompletionRepository;
 import com.cadence.repository.HabitRepository;
+import com.cadence.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
 public class HabitService {
 
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final LocalTime DEFAULT_REMINDER_TIME = LocalTime.of(8, 0);
+
     private final HabitRepository habitRepository;
     private final CategoryRepository categoryRepository;
     private final HabitCompletionRepository completionRepository;
+    private final NotificationRepository notificationRepository;
     private final UserService userService;
 
     public HabitService(HabitRepository habitRepository,
                         CategoryRepository categoryRepository,
                         HabitCompletionRepository completionRepository,
+                        NotificationRepository notificationRepository,
                         UserService userService) {
         this.habitRepository = habitRepository;
         this.categoryRepository = categoryRepository;
         this.completionRepository = completionRepository;
+        this.notificationRepository = notificationRepository;
         this.userService = userService;
     }
 
@@ -58,6 +67,7 @@ public class HabitService {
         User user = userService.getCurrentUserById(userId);
         Habit habit = new Habit(request.getName(), request.getDescription());
         habit.setUser(user);
+        applyReminder(habit, request);
         return toResponse(habitRepository.save(habit));
     }
 
@@ -71,7 +81,32 @@ public class HabitService {
         if (request.getDescription() != null) {
             habit.setDescription(request.getDescription());
         }
+        applyReminder(habit, request);
         return toResponse(habitRepository.save(habit));
+    }
+
+    /**
+     * Copies the reminder settings from the request onto the entity.
+     * Only non-null fields are touched so a partial update cannot wipe a
+     * schedule by accident. Disabling a reminder keeps its time and days for
+     * when the user turns it back on.
+     */
+    private void applyReminder(Habit habit, HabitRequest request) {
+        if (request.getReminderEnabled() != null) {
+            habit.setReminderEnabled(request.getReminderEnabled());
+        }
+        if (request.getReminderTime() != null) {
+            String raw = request.getReminderTime().trim();
+            habit.setReminderTime(raw.isEmpty() ? null : LocalTime.parse(raw));
+        }
+        if (request.getReminderDays() != null) {
+            String raw = request.getReminderDays().trim();
+            habit.setReminderDays(raw.isEmpty() ? null : raw);
+        }
+        // A reminder without a time is meaningless — give it a sane default.
+        if (habit.isReminderEnabled() && habit.getReminderTime() == null) {
+            habit.setReminderTime(DEFAULT_REMINDER_TIME);
+        }
     }
 
     @Transactional
@@ -80,6 +115,7 @@ public class HabitService {
             throw new ResourceNotFoundException("Habit not found with id: " + habitId);
         }
         completionRepository.deleteByHabitId(habitId);
+        notificationRepository.deleteByHabitId(habitId);
         habitRepository.deleteById(habitId);
     }
 
@@ -213,7 +249,10 @@ public class HabitService {
             habit.isPinned(),
             ownerId,
             categoryId,
-            categoryName
+            categoryName,
+            habit.isReminderEnabled(),
+            habit.getReminderTime() != null ? habit.getReminderTime().format(TIME_FORMAT) : null,
+            habit.getReminderDays()
         );
     }
 }

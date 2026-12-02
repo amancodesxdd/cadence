@@ -13,10 +13,14 @@ public class HabitResponse {
     private Long userId;
     private Long categoryId;
     private String categoryName;
+    private boolean reminderEnabled;
+    private String reminderTime;
+    private String reminderDays;
 
     public HabitResponse(Long id, String name, String description,
                          LocalDateTime createdAt, boolean archived, boolean pinned,
-                         Long userId, Long categoryId, String categoryName) {
+                         Long userId, Long categoryId, String categoryName,
+                         boolean reminderEnabled, String reminderTime, String reminderDays) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -26,6 +30,9 @@ public class HabitResponse {
         this.userId = userId;
         this.categoryId = categoryId;
         this.categoryName = categoryName;
+        this.reminderEnabled = reminderEnabled;
+        this.reminderTime = reminderTime;
+        this.reminderDays = reminderDays;
     }
 
     public Long getId() { return id; }
@@ -37,4 +44,7 @@ public class HabitResponse {
     public Long getUserId() { return userId; }
     public Long getCategoryId() { return categoryId; }
     public String getCategoryName() { return categoryName; }
+    public boolean isReminderEnabled() { return reminderEnabled; }
+    public String getReminderTime() { return reminderTime; }
+    public String getReminderDays() { return reminderDays; }
 }

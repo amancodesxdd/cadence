@@ -127,4 +127,19 @@ export const api = {
     request(`/api/categories/${id}`, { method: "PUT", body: { name } }),
 
   deleteCategory: (id) => request(`/api/categories/${id}`, { method: "DELETE" }),
+
+  notifications: () => request("/api/notifications"),
+
+  unreadNotificationCount: () => request("/api/notifications/unread-count"),
+
+  markNotificationRead: (id) =>
+    request(`/api/notifications/${id}/read`, { method: "PUT" }),
+
+  markAllNotificationsRead: () =>
+    request("/api/notifications/read-all", { method: "PUT" }),
+
+  deleteNotification: (id) =>
+    request(`/api/notifications/${id}`, { method: "DELETE" }),
+
+  profile: () => request("/api/profile"),
 };

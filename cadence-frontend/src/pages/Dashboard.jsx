@@ -4,11 +4,16 @@ import {
   cx,
   computeStreaks,
   dayInitial,
+  describeReminder,
+  formatClock,
   formatLongDate,
   greeting,
   initials,
   lastNDays,
+  nextReminderToday,
+  parseReminderDays,
   plural,
+  reminderIsOn,
   todayISO,
 } from "../utils";
 import Logo from "../components/Logo";
@@ -17,10 +22,13 @@ import HabitRow from "../components/HabitRow";
 import HabitModal from "../components/HabitModal";
 import HabitDetail from "../components/HabitDetail";
 import CategoryModal from "../components/CategoryModal";
+import NotificationBell from "../components/NotificationBell";
+import Heatmap from "../components/Heatmap";
 import Modal, { ModalClose } from "../components/Modal";
 import {
   Archive,
   ArrowUpRight,
+  Bell,
   Calendar,
   Check,
   ChevronDown,
@@ -30,6 +38,7 @@ import {
   Plus,
   Restore,
   Search,
+  User,
 } from "../components/Icons";
 
 function CategoriesView({ categories, habits, onOpen, onManage }) {
@@ -62,6 +71,326 @@ function CategoriesView({ categories, habits, onOpen, onManage }) {
           New category
         </span>
       </button>
+    </div>
+  );
+}
+
+function RemindersView({ habits, busyId, onToggle, onEdit, onCreate }) {
+  const on = habits.filter(reminderIsOn);
+  const next = nextReminderToday(habits);
+  const isoDay = ((new Date().getDay() + 6) % 7) + 1;
+  const dueToday = on.filter((habit) => {
+    const days = parseReminderDays(habit.reminderDays);
+    return days.length === 0 || days.includes(isoDay);
+  });
+  const sorted = [...habits].sort((a, b) => {
+    if (reminderIsOn(a) !== reminderIsOn(b)) return reminderIsOn(a) ? -1 : 1;
+    return (a.reminderTime || "99:99").localeCompare(b.reminderTime || "99:99");
+  });
+
+  return (
+    <div className="reminder-page">
+      <div className="reminder-overview">
+        <div className="reminder-overview-main">
+          <span className="eyebrow">Nudges</span>
+          <h2 className="reminder-overview-title">A nudge, not a nag.</h2>
+          <p className="reminder-overview-copy">
+            {next ? (
+              <>
+                Next up: <strong>{next.habit.name}</strong> at{" "}
+                {formatClock(next.habit.reminderTime)}.
+              </>
+            ) : (
+              "Nothing else due today. Enjoy the quiet."
+            )}
+          </p>
+        </div>
+        <div className="reminder-overview-stats">
+          <div className="reminder-overview-stat">
+            <strong>{on.length}</strong>
+            <span>Reminders on</span>
+          </div>
+          <div className="reminder-overview-stat">
+            <strong>{dueToday.length}</strong>
+            <span>Due today</span>
+          </div>
+          <div className="reminder-overview-stat">
+            <strong>{habits.length - on.length}</strong>
+            <span>Without a nudge</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <div className="panel-head-left">
+            <span className="panel-title">Your reminders</span>
+            <span className="panel-sub">
+              {on.length} on · {habits.length} habits
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn-plain"
+            onClick={onCreate}
+            style={{ height: 36, padding: "0 14px", fontSize: 12.5 }}
+          >
+            <Plus size={14} /> New habit
+          </button>
+        </div>
+
+        {habits.length ? (
+          <div className="reminder-list">
+            {sorted.map((habit) => {
+              const active = reminderIsOn(habit);
+              return (
+                <div
+                  className={cx("reminder-item", !active && "off")}
+                  key={habit.id}
+                >
+                  <span className={cx("reminder-item-icon", active && "on")}>
+                    <Bell size={15} />
+                  </span>
+                  <div className="reminder-item-main">
+                    <div className="reminder-item-name">{habit.name}</div>
+                    <div className="reminder-item-meta">
+                      {active
+                        ? describeReminder(habit)
+                        : "No reminder yet. Turn it on to get a nudge."}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-plain reminder-edit"
+                    onClick={() => onEdit(habit)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={active}
+                    aria-label={`${
+                      active ? "Disable" : "Enable"
+                    } reminder for ${habit.name}`}
+                    className={cx("switch", active && "on")}
+                    disabled={busyId === habit.id}
+                    onClick={() => onToggle(habit)}
+                  >
+                    <span className="switch-knob" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="empty">
+            <div className="empty-mark">
+              <Bell size={20} />
+            </div>
+            <h3 className="empty-title">No habits to remind you about</h3>
+            <p className="empty-copy">
+              Create a habit first, then pick a time that fits your day.
+            </p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={onCreate}
+              style={{ padding: "0 18px" }}
+            >
+              <Plus size={14} /> New habit
+            </button>
+          </div>
+        )}
+      </div>
+
+      <p className="reminder-footnote">
+        Cadence checks every 30 seconds. If a habit is still unchecked after its
+        reminder window closes, it lands in your notification bell as missed.
+      </p>
+    </div>
+  );
+}
+
+function ProfileView({
+  session,
+  profile,
+  theme,
+  onToggleTheme,
+  pushEnabled,
+  canPush,
+  onEnablePush,
+  remindersCount,
+  activeCount,
+  totalCheckIns,
+  bestStreak,
+  longestStreak,
+  trackingSince,
+  heatLevels = {},
+  heatCounts = {},
+  heatWeeks = 26,
+  onManageReminders,
+  onLogout,
+}) {
+  const email =
+    profile?.email && !profile.email.endsWith("@cadence.local")
+      ? profile.email
+      : "Local account";
+
+  return (
+    <div className="profile-page">
+      <div className="profile-hero">
+        <span className="profile-avatar">{initials(session.username)}</span>
+        <div className="profile-identity">
+          <span className="eyebrow">Account</span>
+          <h2 className="profile-name">
+            {profile?.username || session.username}
+            <span className="dot">.</span>
+          </h2>
+          <div className="profile-tags">
+            <span className="tag">
+              {profile?.role ? profile.role.toLowerCase() : "member"}
+            </span>
+            <span className="tag">{email}</span>
+            {trackingSince && <span className="tag">Tracking since {trackingSince}</span>}
+          </div>
+        </div>
+        <button type="button" className="btn-plain profile-signout" onClick={onLogout}>
+          <Logout size={14} /> Sign out
+        </button>
+      </div>
+
+      <div className="profile-grid">
+        <div className="panel">
+          <div className="panel-head">
+            <div className="panel-head-left">
+              <span className="panel-title">At a glance</span>
+            </div>
+          </div>
+          <div className="profile-stats">
+            <div className="profile-stat">
+              <strong>{activeCount}</strong>
+              <span>Active habits</span>
+            </div>
+            <div className="profile-stat">
+              <strong>{totalCheckIns}</strong>
+              <span>Total check-ins</span>
+            </div>
+            <div className="profile-stat good">
+              <strong>{bestStreak}</strong>
+              <span>Best current streak</span>
+            </div>
+            <div className="profile-stat good">
+              <strong>{longestStreak}</strong>
+              <span>Longest streak</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="panel-head">
+            <div className="panel-head-left">
+              <span className="panel-title">Preferences</span>
+            </div>
+          </div>
+          <div className="profile-rows">
+            <div className="profile-row">
+              <div className="profile-row-main">
+                <div className="profile-row-title">Appearance</div>
+                <div className="profile-row-copy">
+                  {theme === "dark" ? "Dark, low-glare" : "Warm light paper"}
+                </div>
+              </div>
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            </div>
+            <div className="profile-row">
+              <div className="profile-row-main">
+                <div className="profile-row-title">Desktop alerts</div>
+                <div className="profile-row-copy">
+                  {pushEnabled
+                    ? "On — reminders can reach you outside this tab."
+                    : "Off — reminders stay in the bell."}
+                </div>
+              </div>
+              {canPush && !pushEnabled ? (
+                <button type="button" className="btn-plain" onClick={onEnablePush}>
+                  Enable
+                </button>
+              ) : (
+                <span className={cx("tag", pushEnabled && "tag-good")}>
+                  {pushEnabled ? "On" : "In-app only"}
+                </span>
+              )}
+            </div>
+            <div className="profile-row">
+              <div className="profile-row-main">
+                <div className="profile-row-title">Reminders</div>
+                <div className="profile-row-copy">
+                  {remindersCount
+                    ? `${plural(remindersCount, "habit")} ${
+                        remindersCount === 1 ? "has" : "have"
+                      } a nudge.`
+                    : "No reminders yet. Set one when you’re ready."}
+                </div>
+              </div>
+              <button type="button" className="btn-plain" onClick={onManageReminders}>
+                Manage
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel profile-wide">
+          <div className="panel-head">
+            <div className="panel-head-left">
+              <span className="panel-title">Consistency</span>
+              <span className="panel-sub">Last {heatWeeks} weeks</span>
+            </div>
+            <span className="tag tag-good">
+              {plural(totalCheckIns, "check-in")}
+            </span>
+          </div>
+          <div className="profile-heat">
+            <Heatmap
+              levels={heatLevels}
+              weeks={heatWeeks}
+              cell={14}
+              label="All habits completion heatmap"
+              titleFor={(date, level) => {
+                const count = heatCounts?.[date] || 0;
+                if (!count) return `${date} — no check-ins`;
+                return `${date} — ${plural(count, "check-in")}${
+                  level >= 4 ? " · perfect day" : ""
+                }`;
+              }}
+            />
+          </div>
+        </div>
+
+        <div className="panel profile-wide">
+          <div className="panel-head">
+            <div className="panel-head-left">
+              <span className="panel-title">Account details</span>
+            </div>
+          </div>
+          <div className="profile-rows">
+            <div className="profile-row">
+              <span className="profile-row-title">Username</span>
+              <span className="profile-row-value">
+                {profile?.username || session.username}
+              </span>
+            </div>
+            <div className="profile-row">
+              <span className="profile-row-title">Email</span>
+              <span className="profile-row-value">{email}</span>
+            </div>
+            <div className="profile-row">
+              <span className="profile-row-title">Sign-in</span>
+              <span className="profile-row-value">JWT · 24-hour session</span>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -316,7 +645,19 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   const [modal, setModal] = useState(null);
   const [userOpen, setUserOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [profile, setProfile] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unread, setUnread] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [pushEnabled, setPushEnabled] = useState(
+    typeof window !== "undefined" &&
+      "Notification" in window &&
+      window.Notification.permission === "granted"
+  );
   const userMenuRef = useRef(null);
+  const notifRef = useRef(null);
+  const notifiedIds = useRef(new Set());
+  const notificationsPrimed = useRef(false);
 
   const today = todayISO();
 
@@ -355,14 +696,93 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   }, [load]);
 
   useEffect(() => {
+    api
+      .profile()
+      .then(setProfile)
+      .catch(() => {
+        // The profile screen falls back to the username from the session.
+      });
+  }, []);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const [list, count] = await Promise.all([
+        api.notifications(),
+        api.unreadNotificationCount(),
+      ]);
+      const items = list || [];
+      setNotifications(items);
+      setUnread(count?.count ?? items.filter((item) => !item.read).length);
+
+      // Fire one native desktop alert per new notification. The first load
+      // only primes the seen-set, so old alerts don't replay on every refresh.
+      const canNotify =
+        "Notification" in window && window.Notification.permission === "granted";
+      if (!notificationsPrimed.current) {
+        items.forEach((item) => notifiedIds.current.add(item.id));
+        notificationsPrimed.current = true;
+        return;
+      }
+      items.forEach((item) => {
+        if (notifiedIds.current.has(item.id) || item.read) return;
+        notifiedIds.current.add(item.id);
+        if (!canNotify) return;
+        try {
+          new window.Notification(item.title, { body: item.body || "" });
+        } catch {
+          // Some browsers require a service worker; in-app alerts still work.
+        }
+      });
+    } catch {
+      // Notifications are best-effort; a failure must not break the dashboard.
+    }
+  }, []);
+
+  useEffect(() => {
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 30000);
+    const onFocus = () => loadNotifications();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+    const handleClick = (event) => {
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === "Escape") setNotifOpen(false);
+    };
+    document.addEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [notifOpen]);
+
+  useEffect(() => {
     if (!userOpen) return undefined;
     const handleClick = (event) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
         setUserOpen(false);
       }
     };
+    const handleKey = (event) => {
+      if (event.key === "Escape") setUserOpen(false);
+    };
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [userOpen]);
 
   const activeHabits = useMemo(() => habits.filter((habit) => !habit.archived), [habits]);
@@ -395,6 +815,61 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
         .length,
     0
   );
+
+  const totalCheckIns = useMemo(
+    () =>
+      habits.reduce(
+        (sum, habit) => sum + (completions[habit.id] || []).length,
+        0
+      ),
+    [habits, completions]
+  );
+
+  const longestStreak = useMemo(
+    () =>
+      habits.reduce(
+        (bestValue, habit) =>
+          Math.max(bestValue, streaks[habit.id]?.longest || 0),
+        0
+      ),
+    [habits, streaks]
+  );
+
+  const remindersOn = activeHabits.filter(reminderIsOn).length;
+
+  // LeetCode-style grid: how much of the active habit list was checked off
+  // each day. Intensity (1-4) scales with that day's completion ratio.
+  const heat = useMemo(() => {
+    const counts = {};
+    activeHabits.forEach((habit) => {
+      (completions[habit.id] || []).forEach((date) => {
+        counts[date] = (counts[date] || 0) + 1;
+      });
+    });
+
+    const total = activeHabits.length || 1;
+    const levels = {};
+    Object.entries(counts).forEach(([date, count]) => {
+      const ratio = count / total;
+      levels[date] =
+        ratio >= 0.85 ? 4 : ratio >= 0.6 ? 3 : ratio >= 0.3 ? 2 : 1;
+    });
+
+    return { counts, levels };
+  }, [activeHabits, completions]);
+
+  const trackingSince = useMemo(() => {
+    const dates = habits
+      .map((habit) => habit.createdAt)
+      .filter(Boolean)
+      .map((value) => new Date(value).getTime())
+      .filter((value) => !Number.isNaN(value));
+    if (!dates.length) return "";
+    return new Date(Math.min(...dates)).toLocaleDateString("en-GB", {
+      month: "short",
+      year: "numeric",
+    });
+  }, [habits]);
 
   const visibleHabits = useMemo(() => {
     const source = view === "archived" ? archivedHabits : activeHabits;
@@ -459,6 +934,32 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
     }
   }
 
+  async function toggleReminder(habit) {
+    const enabling = !reminderIsOn(habit);
+    setBusyId(habit.id);
+    try {
+      const updated = await api.updateHabit(habit.id, {
+        name: habit.name,
+        description: habit.description || "",
+        reminderEnabled: enabling,
+        reminderTime: habit.reminderTime || "08:00",
+        reminderDays: habit.reminderDays || "",
+      });
+      setHabits((current) =>
+        current.map((item) => (item.id === habit.id ? updated : item))
+      );
+      toast(
+        enabling
+          ? `Reminder on for ${habit.name}.`
+          : `Reminder off for ${habit.name}.`
+      );
+    } catch (err) {
+      toast(err.message, "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function archiveHabit(habit) {
     try {
       const updated = await api.archiveHabit(habit.id);
@@ -504,27 +1005,78 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   async function saveHabit(form) {
     setSaving(true);
     try {
+      const payload = {
+        name: form.name,
+        description: form.description,
+        reminderEnabled: form.reminderEnabled,
+        reminderTime: form.reminderTime,
+        reminderDays: form.reminderDays,
+      };
       let saved;
       if (modal?.type === "habit" && modal.habit) {
-        saved = await api.updateHabit(modal.habit.id, {
-          name: form.name,
-          description: form.description,
-        });
+        saved = await api.updateHabit(modal.habit.id, payload);
       } else {
-        saved = await api.createHabit({
-          name: form.name,
-          description: form.description,
-        });
+        saved = await api.createHabit(payload);
       }
 
       await api.assignCategory(saved.id, form.categoryId);
       setModal(null);
       toast(modal?.habit ? "Habit updated." : "Habit created.");
       await load(false);
+      await loadNotifications();
     } catch (err) {
       toast(err.message, "error");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function openNotification(item) {
+    if (!item.read) {
+      setNotifications((current) =>
+        current.map((entry) =>
+          entry.id === item.id ? { ...entry, read: true } : entry
+        )
+      );
+      setUnread((current) => Math.max(0, current - 1));
+      try {
+        await api.markNotificationRead(item.id);
+      } catch {
+        // Next poll will resync.
+      }
+    }
+    setNotifOpen(false);
+    if (item.habitId) {
+      const habit = habits.find((entry) => entry.id === item.habitId);
+      if (habit) setModal({ type: "detail", habit });
+    }
+  }
+
+  async function markAllRead() {
+    setNotifications((current) =>
+      current.map((entry) => ({ ...entry, read: true }))
+    );
+    setUnread(0);
+    try {
+      await api.markAllNotificationsRead();
+    } catch {
+      loadNotifications();
+    }
+  }
+
+  async function enableDesktopAlerts() {
+    if (!("Notification" in window)) return;
+    try {
+      const permission = await window.Notification.requestPermission();
+      const granted = permission === "granted";
+      setPushEnabled(granted);
+      if (granted) {
+        new window.Notification("Desktop alerts are on", {
+          body: "Cadence will nudge you when a reminder is due.",
+        });
+      }
+    } catch {
+      setPushEnabled(false);
     }
   }
 
@@ -603,6 +1155,16 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
             </button>
             <button
               type="button"
+              className={cx("app-tab", view === "reminders" && "active")}
+              aria-label="Reminders"
+              aria-pressed={view === "reminders"}
+              onClick={() => setView("reminders")}
+            >
+              <Bell size={14} />
+              <span>Reminders</span>
+            </button>
+            <button
+              type="button"
               className={cx("app-tab", view === "categories" && "active")}
               aria-label="Categories"
               aria-pressed={view === "categories"}
@@ -641,12 +1203,27 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
 
             <ThemeToggle theme={theme} onToggle={onToggleTheme} compact />
 
+            <NotificationBell
+              items={notifications}
+              unread={unread}
+              open={notifOpen}
+              onToggle={() => setNotifOpen((value) => !value)}
+              onMarkRead={openNotification}
+              onMarkAll={markAllRead}
+              canPush={typeof window !== "undefined" && "Notification" in window}
+              pushEnabled={pushEnabled}
+              onEnablePush={enableDesktopAlerts}
+              containerRef={notifRef}
+            />
+
             <div className="user-menu" ref={userMenuRef}>
               <button
                 type="button"
-                className="user-btn"
+                className={cx("user-btn", view === "profile" && "active")}
                 onClick={() => setUserOpen((value) => !value)}
                 aria-expanded={userOpen}
+                aria-haspopup="menu"
+                aria-label={`Account menu for ${session.username}`}
               >
                 <span className="avatar">{initials(session.username)}</span>
                 <span className="user-name">{session.username}</span>
@@ -666,6 +1243,28 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
                   <div className="dropdown-sep" />
                   <button
                     type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserOpen(false);
+                      setView("profile");
+                    }}
+                  >
+                    <User size={14} /> View profile
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserOpen(false);
+                      setView("reminders");
+                    }}
+                  >
+                    <Bell size={14} /> Reminders
+                  </button>
+                  <div className="dropdown-sep" />
+                  <button
+                    type="button"
+                    role="menuitem"
                     onClick={() => {
                       setUserOpen(false);
                       onLogout();
@@ -683,73 +1282,102 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
       <main className="container app-main">
         <div className="app-header">
           <div>
-            <span className="eyebrow">Today · {formatLongDate()}</span>
-            <h1>
-              {greeting()}, {session.username}
-              <span className="dot">.</span>
-            </h1>
+            <span className="eyebrow">
+              {view === "today" && `Today · ${formatLongDate()}`}
+              {view === "reminders" && `Nudges · ${formatLongDate()}`}
+              {view === "categories" && `Library · ${formatLongDate()}`}
+              {view === "archived" && `Archive · ${formatLongDate()}`}
+              {view === "profile" && "Account"}
+            </span>
+            {view === "today" ? (
+              <h1>
+                {greeting()}, {session.username}
+                <span className="dot">.</span>
+              </h1>
+            ) : (
+              <h1>
+                {view === "reminders" && "Reminders"}
+                {view === "categories" && "Categories"}
+                {view === "archived" && "Archive"}
+                {view === "profile" && "Profile"}
+                <span className="dot">.</span>
+              </h1>
+            )}
             <p className="app-header-sub">
-              {activeHabits.length === 0
-                ? "Add your first habit and start the compound effect."
-                : `${doneToday} of ${activeHabits.length} done today. ${
-                    bestStreak > 0
-                      ? `Your best active streak is ${plural(bestStreak, "day")}.`
-                      : "Start a streak with one check-in."
-                  }`}
+              {view === "today" &&
+                (activeHabits.length === 0
+                  ? "Add your first habit and start the compound effect."
+                  : `${doneToday} of ${activeHabits.length} done today. ${
+                      bestStreak > 0
+                        ? `Your best active streak is ${plural(bestStreak, "day")}.`
+                        : "Start a streak with one check-in."
+                    }`)}
+              {view === "reminders" &&
+                "Choose when Cadence taps you on the shoulder — and when to stay quiet."}
+              {view === "categories" &&
+                "Group habits by area of life, then filter the day with one tap."}
+              {view === "archived" &&
+                "Habits you’ve set aside. Their history stays intact."}
+              {view === "profile" &&
+                "Your account, preferences, and the numbers behind the streak."}
             </p>
           </div>
-          <div className="app-header-actions">
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setModal({ type: "habit", habit: null })}
-            >
-              <span>New habit</span>
-              <span className="btn-arrow">
-                <Plus size={16} />
-              </span>
-            </button>
-          </div>
+          {view !== "profile" && (
+            <div className="app-header-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setModal({ type: "habit", habit: null })}
+              >
+                <span>New habit</span>
+                <span className="btn-arrow">
+                  <Plus size={16} />
+                </span>
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="stats">
-          <div className="stat">
-            <div className="stat-top">
-              <div className="stat-value">{activeHabits.length}</div>
-              <span className="stat-icon">
-                <Grid size={16} />
-              </span>
+        {view !== "profile" && view !== "reminders" && (
+          <div className="stats">
+            <div className="stat">
+              <div className="stat-top">
+                <div className="stat-value">{activeHabits.length}</div>
+                <span className="stat-icon">
+                  <Grid size={16} />
+                </span>
+              </div>
+              <div className="stat-label">Active habits</div>
             </div>
-            <div className="stat-label">Active habits</div>
-          </div>
-          <div className="stat highlight">
-            <div className="stat-top">
-              <div className="stat-value">{doneToday}</div>
-              <span className="stat-icon">
-                <Check size={16} />
-              </span>
+            <div className="stat highlight">
+              <div className="stat-top">
+                <div className="stat-value">{doneToday}</div>
+                <span className="stat-icon">
+                  <Check size={16} />
+                </span>
+              </div>
+              <div className="stat-label">Done today</div>
             </div>
-            <div className="stat-label">Done today</div>
-          </div>
-          <div className="stat">
-            <div className="stat-top">
-              <div className="stat-value">{bestStreak}</div>
-              <span className="stat-icon">
-                <Flame size={16} />
-              </span>
+            <div className="stat stat-streak">
+              <div className="stat-top">
+                <div className="stat-value">{bestStreak}</div>
+                <span className="stat-icon">
+                  <Flame size={16} />
+                </span>
+              </div>
+              <div className="stat-label">Best current streak</div>
             </div>
-            <div className="stat-label">Best current streak</div>
-          </div>
-          <div className="stat">
-            <div className="stat-top">
-              <div className="stat-value">{categories.length}</div>
-              <span className="stat-icon">
-                <Grid size={16} />
-              </span>
+            <div className="stat">
+              <div className="stat-top">
+                <div className="stat-value">{categories.length}</div>
+                <span className="stat-icon">
+                  <Grid size={16} />
+                </span>
+              </div>
+              <div className="stat-label">Categories</div>
             </div>
-            <div className="stat-label">Categories</div>
           </div>
-        </div>
+        )}
 
         {loading ? (
           <div className="panel">
@@ -785,6 +1413,34 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
               setView("today");
             }}
             onManage={() => setModal({ type: "categories" })}
+          />
+        ) : view === "reminders" ? (
+          <RemindersView
+            habits={activeHabits}
+            busyId={busyId}
+            onToggle={toggleReminder}
+            onEdit={(habit) => setModal({ type: "habit", habit })}
+            onCreate={() => setModal({ type: "habit", habit: null })}
+          />
+        ) : view === "profile" ? (
+          <ProfileView
+            session={session}
+            profile={profile}
+            theme={theme}
+            onToggleTheme={onToggleTheme}
+            pushEnabled={pushEnabled}
+            canPush={typeof window !== "undefined" && "Notification" in window}
+            onEnablePush={enableDesktopAlerts}
+            remindersCount={remindersOn}
+            activeCount={activeHabits.length}
+            totalCheckIns={totalCheckIns}
+            bestStreak={bestStreak}
+            longestStreak={longestStreak}
+            trackingSince={trackingSince}
+            heatLevels={heat.levels}
+            heatCounts={heat.counts}
+            onManageReminders={() => setView("reminders")}
+            onLogout={onLogout}
           />
         ) : (
           <div className="app-grid">

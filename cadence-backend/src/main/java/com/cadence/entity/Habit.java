@@ -1,6 +1,7 @@
 package com.cadence.entity;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -25,6 +26,18 @@ public class Habit {
     private boolean pinned = false;
 
     private boolean archived = false;
+
+    /** Whether the scheduler should send reminders for this habit. */
+    private boolean reminderEnabled = false;
+
+    /** Wall-clock time for the reminder, e.g. 08:30. Null means "no time set yet". */
+    private LocalTime reminderTime;
+
+    /**
+     * Custom schedule as ISO day-of-week numbers (1 = Monday … 7 = Sunday),
+     * comma separated. Null or blank means every day.
+     */
+    private String reminderDays;
 
     @ManyToOne
     @JoinColumn(name = "category_id")
@@ -60,6 +73,15 @@ public class Habit {
 
     public boolean isArchived() { return archived; }
     public void setArchived(boolean archived) { this.archived = archived; }
+
+    public boolean isReminderEnabled() { return reminderEnabled; }
+    public void setReminderEnabled(boolean reminderEnabled) { this.reminderEnabled = reminderEnabled; }
+
+    public LocalTime getReminderTime() { return reminderTime; }
+    public void setReminderTime(LocalTime reminderTime) { this.reminderTime = reminderTime; }
+
+    public String getReminderDays() { return reminderDays; }
+    public void setReminderDays(String reminderDays) { this.reminderDays = reminderDays; }
 
     public Category getCategory() { return category; }
     public void setCategory(Category category) { this.category = category; }

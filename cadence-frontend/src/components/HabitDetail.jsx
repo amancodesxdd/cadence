@@ -1,7 +1,7 @@
 import Modal, { ModalClose } from "./Modal";
 import Heatmap from "./Heatmap";
-import { Check } from "./Icons";
-import { relativeDay } from "../utils";
+import { Bell, Check } from "./Icons";
+import { describeReminder, cx, relativeDay } from "../utils";
 
 export default function HabitDetail({
   habit,
@@ -32,17 +32,35 @@ export default function HabitDetail({
 
       <div className="detail-body">
         <div className="detail-stats">
-          <div className="detail-stat">
+          <div className="detail-stat green">
             <div className="detail-stat-value">{streak.current}</div>
             <div className="detail-stat-label">Current streak</div>
           </div>
-          <div className="detail-stat">
+          <div className="detail-stat green">
             <div className="detail-stat-value">{streak.longest}</div>
             <div className="detail-stat-label">Longest streak</div>
           </div>
           <div className="detail-stat">
             <div className="detail-stat-value">{streak.total}</div>
             <div className="detail-stat-label">Total check-ins</div>
+          </div>
+        </div>
+
+        <div className={cx("detail-reminder", !habit.reminderEnabled && "is-off")}>
+          <span className="detail-reminder-icon">
+            <Bell size={14} />
+          </span>
+          <div>
+            <div className="detail-reminder-title">
+              {habit.reminderEnabled && habit.reminderTime
+                ? "Reminder on"
+                : "Reminder off"}
+            </div>
+            <div className="detail-reminder-copy">
+              {habit.reminderEnabled && habit.reminderTime
+                ? describeReminder(habit)
+                : "Turn on a reminder when you edit this habit."}
+            </div>
           </div>
         </div>
 

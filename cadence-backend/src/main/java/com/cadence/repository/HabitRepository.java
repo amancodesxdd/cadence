@@ -33,4 +33,8 @@ public interface HabitRepository extends JpaRepository<Habit, Long> {
     List<Habit> findByUserIdAndNameContainingIgnoreCase(Long userId, String name);
 
     List<Habit> findByUserIdAndCategoryId(Long userId, Long categoryId);
+
+    List<Habit> findByArchivedFalse();
+
+    List<Habit> findByReminderEnabledTrueAndArchivedFalse();
 }

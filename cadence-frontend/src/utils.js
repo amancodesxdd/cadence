@@ -111,3 +111,92 @@ export function plural(count, singular, pluralForm) {
 export function cx(...values) {
   return values.filter(Boolean).join(" ");
 }
+
+/* ---------- reminders ---------- */
+
+export const REMINDER_DAYS = [
+  { value: 1, label: "Mon", short: "M" },
+  { value: 2, label: "Tue", short: "T" },
+  { value: 3, label: "Wed", short: "W" },
+  { value: 4, label: "Thu", short: "T" },
+  { value: 5, label: "Fri", short: "F" },
+  { value: 6, label: "Sat", short: "S" },
+  { value: 7, label: "Sun", short: "S" },
+];
+
+export function parseReminderDays(value) {
+  if (!value) return [];
+  return String(value)
+    .split(",")
+    .map((part) => Number(part.trim()))
+    .filter((day) => day >= 1 && day <= 7);
+}
+
+export function formatClock(hhmm) {
+  if (!hhmm) return "";
+  const [hours, minutes] = hhmm.split(":").map(Number);
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const hour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${hour}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+export function describeSchedule(days) {
+  if (!days.length) return "Every day";
+  const weekdays = [1, 2, 3, 4, 5];
+  const weekend = [6, 7];
+  if (weekdays.every((day) => days.includes(day)) && days.length === 5) return "Weekdays";
+  if (weekend.every((day) => days.includes(day)) && days.length === 2) return "Weekends";
+  return days
+    .slice()
+    .sort((a, b) => a - b)
+    .map((day) => REMINDER_DAYS[day - 1].label)
+    .join(", ");
+}
+
+export function describeReminder(habit) {
+  if (!habit?.reminderEnabled || !habit.reminderTime) return "";
+  const days = parseReminderDays(habit.reminderDays);
+  return `${describeSchedule(days)} · ${formatClock(habit.reminderTime)}`;
+}
+
+export function reminderIsOn(habit) {
+  return Boolean(habit?.reminderEnabled && habit.reminderTime);
+}
+
+/**
+ * The next reminder still due today, or null when the day is done.
+ * Mirrors the scheduler: an empty day list means every day.
+ */
+export function nextReminderToday(habits) {
+  const now = new Date();
+  const isoDay = ((now.getDay() + 6) % 7) + 1;
+  const minutesNow = now.getHours() * 60 + now.getMinutes();
+  let best = null;
+
+  (habits || []).forEach((habit) => {
+    if (!reminderIsOn(habit)) return;
+    const days = parseReminderDays(habit.reminderDays);
+    if (days.length && !days.includes(isoDay)) return;
+    const [hours, minutes] = habit.reminderTime.split(":").map(Number);
+    const at = hours * 60 + minutes;
+    if (at < minutesNow) return;
+    if (!best || at < best.at) best = { habit, at };
+  });
+
+  return best;
+}
+
+export function timeAgo(iso) {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const minutes = Math.floor((Date.now() - then) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+}

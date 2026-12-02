@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { cx, lastNDays, todayISO } from "../utils";
+import { cx, describeReminder, formatClock, lastNDays, todayISO } from "../utils";
 import {
   Archive,
+  Bell,
   Calendar,
   Check,
   Flame,
@@ -82,9 +83,16 @@ export default function HabitRow({
         <div className="habit-meta">
           {habit.categoryName && <span className="tag">{habit.categoryName}</span>}
           <span className={cx("streak-chip", !streak.current && "zero")}>
-            <Flame size={11} />
+            <Flame size={11} aria-hidden="true" />
             {streak.current ? `${streak.current} day streak` : "No streak yet"}
           </span>
+          {habit.reminderEnabled && habit.reminderTime && (
+            <span className="tag reminder-chip" title={describeReminder(habit)}>
+              <Bell size={11} aria-hidden="true" />
+              <span className="sr-only">Reminder at </span>
+              {formatClock(habit.reminderTime)}
+            </span>
+          )}
           {streak.longest > 0 && <span className="tag">Best {streak.longest}d</span>}
         </div>
       </div>

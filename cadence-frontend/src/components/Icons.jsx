@@ -138,6 +138,15 @@ export function Logout(props) {
   );
 }
 
+export function User(props) {
+  return (
+    <Icon {...props}>
+      <path d="M20 21a8 8 0 0 0-16 0" />
+      <circle cx="12" cy="7" r="4" />
+    </Icon>
+  );
+}
+
 export function Menu(props) {
   return (
     <Icon {...props}>
@@ -198,6 +207,33 @@ export function EyeOff(props) {
       <path d="m3 3 18 18" />
       <path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3 3.6M6.6 6.6C3.6 8.5 2 12 2 12s3.5 6 10 6c1.5 0 2.8-.3 4-.9" />
       <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </Icon>
+  );
+}
+
+export function Bell(props) {
+  return (
+    <Icon {...props}>
+      <path d="M18 8a6 6 0 0 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" />
+      <path d="M10.3 20a2 2 0 0 0 3.4 0" />
+    </Icon>
+  );
+}
+
+export function AlertTriangle(props) {
+  return (
+    <Icon {...props}>
+      <path d="M10.3 4.2 2.6 17.5A2 2 0 0 0 4.3 20h15.4a2 2 0 0 0 1.7-2.5L13.7 4.2a2 2 0 0 0-3.4 0Z" />
+      <path d="M12 9v4M12 17h.01" />
+    </Icon>
+  );
+}
+
+export function Clock(props) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
     </Icon>
   );
 }
