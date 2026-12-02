@@ -794,7 +794,7 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   const notifiedIds = useRef(new Set());
   const notificationsPrimed = useRef(false);
 
-  const today = todayISO();
+  const [today, setToday] = useState(() => todayISO());
 
   const load = useCallback(async (showSpinner = true) => {
     if (showSpinner) setLoading(true);
@@ -829,6 +829,49 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   useEffect(() => {
     load();
   }, [load]);
+
+  // Roll the dashboard over at local midnight so yesterday's check-ins never
+  // look like today's. Re-arms whenever the day changes.
+  useEffect(() => {
+    const now = new Date();
+    const nextMidnight = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 1,
+      0,
+      0,
+      1
+    );
+    const timer = window.setTimeout(
+      () => {
+        setToday(todayISO());
+        load(false);
+      },
+      Math.max(1000, nextMidnight.getTime() - now.getTime())
+    );
+    return () => window.clearTimeout(timer);
+  }, [today, load]);
+
+  // Coming back to the tab the next morning refreshes immediately instead of
+  // waiting for the next midnight timer.
+  useEffect(() => {
+    const refreshIfNewDay = () => {
+      if (document.visibilityState && document.visibilityState !== "visible") {
+        return;
+      }
+      const current = todayISO();
+      if (current !== today) {
+        setToday(current);
+        load(false);
+      }
+    };
+    window.addEventListener("focus", refreshIfNewDay);
+    document.addEventListener("visibilitychange", refreshIfNewDay);
+    return () => {
+      window.removeEventListener("focus", refreshIfNewDay);
+      document.removeEventListener("visibilitychange", refreshIfNewDay);
+    };
+  }, [today, load]);
 
   useEffect(() => {
     api
@@ -929,7 +972,7 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
       map[habit.id] = computeStreaks(completions[habit.id] || []);
     });
     return map;
-  }, [habits, completions]);
+  }, [habits, completions, today]);
 
   const doneToday = activeHabits.filter((habit) =>
     (completions[habit.id] || []).includes(today)
@@ -1029,22 +1072,26 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
   }, [view, activeHabits, archivedHabits, categoryFilter, query]);
 
   async function toggleToday(habit) {
+    // Use the date at click time. A tab left open across midnight must not
+    // mark yesterday by mistake.
+    const date = todayISO();
+    if (date !== today) setToday(date);
     const dates = completions[habit.id] || [];
-    const done = dates.includes(today);
+    const done = dates.includes(date);
     setBusyId(habit.id);
     try {
       if (done) {
-        await api.undoComplete(habit.id, today);
+        await api.undoComplete(habit.id, date);
         setCompletions((current) => ({
           ...current,
-          [habit.id]: (current[habit.id] || []).filter((date) => date !== today),
+          [habit.id]: (current[habit.id] || []).filter((value) => value !== date),
         }));
         toast("Unchecked for today.");
       } else {
-        await api.markComplete(habit.id, today);
+        await api.markComplete(habit.id, date);
         setCompletions((current) => ({
           ...current,
-          [habit.id]: [...(current[habit.id] || []), today],
+          [habit.id]: [...(current[habit.id] || []), date],
         }));
         toast("Nice. Keep the streak alive.");
       }
@@ -1654,6 +1701,7 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
                     <HabitRow
                       key={habit.id}
                       habit={habit}
+                      today={today}
                       dates={completions[habit.id] || []}
                       streak={
                         streaks[habit.id] || { current: 0, longest: 0, total: 0 }

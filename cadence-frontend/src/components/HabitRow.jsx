@@ -14,6 +14,7 @@ import {
 
 export default function HabitRow({
   habit,
+  today: todayProp,
   dates = [],
   streak = { current: 0, longest: 0, total: 0 },
   busy = false,
@@ -27,7 +28,7 @@ export default function HabitRow({
 }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
-  const today = todayISO();
+  const today = todayProp || todayISO();
   const done = dates.includes(today);
   const week = lastNDays(7);
 
