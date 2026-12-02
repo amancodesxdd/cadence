@@ -1630,6 +1630,13 @@ svg {
   align-items: start;
 }
 
+.app-stack {
+  display: grid;
+  gap: 22px;
+  align-content: start;
+  min-width: 0;
+}
+
 /* panels */
 
 .panel {
@@ -4140,6 +4147,51 @@ a:focus-visible,
   border-radius: 3px;
 }
 
+/* ---------- dashboard consistency card ---------- */
+
+.consistency-head {
+  flex-wrap: wrap;
+}
+
+.heat-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heat-filter {
+  display: block;
+}
+
+.heat-select {
+  width: auto;
+  min-width: 158px;
+  height: 38px;
+  padding: 0 34px 0 12px;
+  border-radius: 10px;
+  background-position: right 11px center;
+  font-size: 12.5px;
+}
+
+.consistency-body {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px 22px;
+  overflow-x: auto;
+}
+
+.consistency-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.consistency-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .user-btn.active {
   border-color: var(--line-strong);
   background: var(--surface);
@@ -4193,6 +4245,28 @@ a:focus-visible,
 
   .profile-heat .heatmap {
     --cell: 10px !important;
+    gap: 2px;
+  }
+
+  .heat-filters {
+    width: 100%;
+  }
+
+  .heat-filter {
+    flex: 1 1 160px;
+  }
+
+  .heat-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .consistency-body {
+    padding: 18px;
+  }
+
+  .consistency-body .heatmap {
+    --cell: 12px !important;
     gap: 2px;
   }
 }
@@ -4253,6 +4327,15 @@ a:focus-visible,
 
   .profile-heat .heatmap {
     --cell: 9px !important;
+    gap: 2px;
+  }
+
+  .consistency-body {
+    padding: 16px;
+  }
+
+  .consistency-body .heatmap {
+    --cell: 10px !important;
     gap: 2px;
   }
 }

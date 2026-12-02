@@ -212,6 +212,141 @@ function RemindersView({ habits, busyId, onToggle, onEdit, onCreate }) {
   );
 }
 
+function ConsistencyPanel({ habits, categories, completions }) {
+  const [categoryId, setCategoryId] = useState("all");
+  const [habitId, setHabitId] = useState("all");
+
+  const inCategory = useMemo(
+    () =>
+      categoryId === "all"
+        ? habits
+        : habits.filter((habit) => habit.categoryId === Number(categoryId)),
+    [habits, categoryId]
+  );
+
+  const selected = useMemo(
+    () =>
+      habitId === "all"
+        ? inCategory
+        : inCategory.filter((habit) => habit.id === Number(habitId)),
+    [inCategory, habitId]
+  );
+
+  const { levels, counts } = useMemo(() => {
+    const countMap = {};
+    selected.forEach((habit) => {
+      (completions[habit.id] || []).forEach((date) => {
+        countMap[date] = (countMap[date] || 0) + 1;
+      });
+    });
+
+    const total = selected.length || 1;
+    const levelMap = {};
+    Object.entries(countMap).forEach(([date, count]) => {
+      const ratio = count / total;
+      levelMap[date] =
+        ratio >= 0.85 ? 4 : ratio >= 0.6 ? 3 : ratio >= 0.3 ? 2 : 1;
+    });
+
+    return { levels: levelMap, counts: countMap };
+  }, [selected, completions]);
+
+  const totalCheckIns = selected.reduce(
+    (sum, habit) => sum + (completions[habit.id] || []).length,
+    0
+  );
+
+  const selectedHabit =
+    habitId === "all"
+      ? null
+      : inCategory.find((habit) => habit.id === Number(habitId));
+  const selectedCategory =
+    categoryId === "all"
+      ? null
+      : categories.find((category) => category.id === Number(categoryId));
+  const scopeLabel = selectedHabit?.name || selectedCategory?.name || "All habits";
+
+  return (
+    <div className="panel consistency-panel">
+      <div className="panel-head consistency-head">
+        <div className="panel-head-left">
+          <span className="panel-title">Consistency</span>
+          <span className="panel-sub">{scopeLabel} · last 26 weeks</span>
+        </div>
+        <div className="heat-filters">
+          <label className="heat-filter">
+            <span className="sr-only">Filter heatmap by category</span>
+            <select
+              className="select heat-select"
+              value={categoryId}
+              onChange={(event) => {
+                setCategoryId(event.target.value);
+                setHabitId("all");
+              }}
+            >
+              <option value="all">All categories</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="heat-filter">
+            <span className="sr-only">Filter heatmap by habit</span>
+            <select
+              className="select heat-select"
+              value={habitId}
+              onChange={(event) => setHabitId(event.target.value)}
+            >
+              <option value="all">All habits</option>
+              {inCategory.map((habit) => (
+                <option key={habit.id} value={habit.id}>
+                  {habit.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div className="consistency-body">
+        {selected.length ? (
+          <>
+            <div className="consistency-meta">
+              <span className="tag tag-good">
+                {plural(totalCheckIns, "check-in")}
+              </span>
+              <span className="consistency-hint">
+                {selected.length === 1
+                  ? "Green means the habit was checked off that day."
+                  : `Green intensity tracks how many of these ${selected.length} habits you completed each day.`}
+              </span>
+            </div>
+            <Heatmap
+              levels={levels}
+              weeks={26}
+              cell={14}
+              label={`Completion heatmap for ${scopeLabel}`}
+              titleFor={(date, level) => {
+                const count = counts[date] || 0;
+                if (!count) return `${date} — no check-ins`;
+                return `${date} — ${plural(count, "check-in")}${
+                  level >= 4 ? " · perfect day" : ""
+                }`;
+              }}
+            />
+          </>
+        ) : (
+          <p className="empty-copy" style={{ padding: "16px 0" }}>
+            No habits in this category yet.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ProfileView({
   session,
   profile,
@@ -1443,7 +1578,9 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
             onLogout={onLogout}
           />
         ) : (
-          <div className="app-grid">
+          <>
+            <div className="app-grid">
+            <div className="app-stack">
             <div className="panel">
               <div className="panel-head">
                 <div className="panel-head-left">
@@ -1548,6 +1685,15 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
               )}
             </div>
 
+            {view === "today" && (
+              <ConsistencyPanel
+                habits={activeHabits}
+                categories={categories}
+                completions={completions}
+              />
+            )}
+            </div>
+
             <Sidebar
               week={week}
               weekTotal={weekTotal}
@@ -1562,7 +1708,8 @@ export default function Dashboard({ session, theme, onToggleTheme, onLogout, toa
                 setView("today");
               }}
             />
-          </div>
+            </div>
+          </>
         )}
       </main>
 
