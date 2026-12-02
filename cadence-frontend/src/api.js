@@ -1,4 +1,17 @@
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
+const configuredBase = import.meta.env.VITE_API_URL;
+const browserHost =
+  typeof window !== "undefined" ? window.location.hostname : "localhost";
+const isLoopback = browserHost === "localhost" || browserHost === "127.0.0.1";
+
+// In development, a phone or another device opens the Vite server over the
+// PC's LAN address. "localhost" would then mean that device, so point the API
+// at the same host on port 8080 unless VITE_API_URL is set explicitly.
+const fallbackBase =
+  import.meta.env.DEV && !isLoopback
+    ? `http://${browserHost}:8080`
+    : "http://localhost:8080";
+
+const API_BASE = (configuredBase || fallbackBase).replace(/\/$/, "");
 
 const TOKEN_KEY = "cadence.token";
 const USER_KEY = "cadence.username";
@@ -46,7 +59,10 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError("Can't reach the Cadence API. Is the backend running on port 8080?", 0);
+    throw new ApiError(
+      `Can't reach the Cadence API at ${API_BASE}. Check that the backend is running and reachable from this device.`,
+      0
+    );
   }
 
   const raw = await response.text();
